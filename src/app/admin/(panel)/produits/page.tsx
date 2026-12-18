@@ -5,6 +5,9 @@ import { formatPrice } from "@/lib/format";
 import { ProductImage } from "@/components/product-image";
 import { togglePublishedAction } from "../../actions";
 
+// Référence explicite à la ligne produit dans les sous-requêtes (évite toute ambiguïté avec les colonnes « id »).
+const PID = sql.raw('"products"."id"');
+
 export const metadata = { title: "Produits" };
 
 export default async function ProductsAdmin({ searchParams }: { searchParams: Promise<{ q?: string }> }) {
@@ -12,10 +15,10 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
   const p = schema.products;
   const rows = await db.select({
     id: p.id, name: p.name, slug: p.slug, price: p.price, compareAtPrice: p.compareAtPrice, published: p.published, isDemo: p.isDemo,
-    stock: sql<number>`coalesce((select sum(stock) from variants v where v.product_id = ${p.id} and v.active), 0)::int`,
-    variants: sql<number>`(select count(*) from variants v where v.product_id = ${p.id} and v.active)::int`,
-    image: sql<string | null>`(select url from product_images i where i.product_id = ${p.id} order by position, id limit 1)`,
-    category: sql<string | null>`(select name from categories c where c.id = ${p.categoryId})`,
+    stock: sql<number>`coalesce((select sum(stock) from variants v where v.product_id = ${PID} and v.active), 0)::int`,
+    variants: sql<number>`(select count(*) from variants v where v.product_id = ${PID} and v.active)::int`,
+    image: sql<string | null>`(select url from product_images i where i.product_id = ${PID} order by position, id limit 1)`,
+    category: sql<string | null>`(select name from categories c where c.id = "products"."category_id")`,
   }).from(p).where(q ? ilike(p.name, `%${q}%`) : undefined).orderBy(desc(p.createdAt), asc(p.name));
 
   return (

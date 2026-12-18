@@ -2,6 +2,9 @@ import "server-only";
 import { and, asc, desc, eq, sql, type SQL } from "drizzle-orm";
 import { db, schema } from "@/db";
 
+// Référence explicite à la ligne produit dans les sous-requêtes (évite toute ambiguïté avec les colonnes « id »).
+const PID = sql.raw('"products"."id"');
+
 const { products: p, variants: v, productImages: img, categories: c } = schema;
 
 export type ProductCard = {
@@ -55,10 +58,10 @@ export async function listProducts(f: ProductFilters = {}): Promise<{ items: Pro
     where.push(sql`(lower(${p.name}) like ${like} or lower(${p.description}) like ${like})`);
   }
   if (f.sizes?.length) {
-    where.push(sql`exists (select 1 from variants vv where vv.product_id = ${p.id} and vv.active and vv.stock > 0 and vv.size in (${sql.join(f.sizes.map((s) => sql`${s}`), sql`, `)}))`);
+    where.push(sql`exists (select 1 from variants vv where vv.product_id = ${PID} and vv.active and vv.stock > 0 and vv.size in (${sql.join(f.sizes.map((s) => sql`${s}`), sql`, `)}))`);
   }
   if (f.colors?.length) {
-    where.push(sql`exists (select 1 from variants vv where vv.product_id = ${p.id} and vv.active and vv.color in (${sql.join(f.colors.map((s) => sql`${s}`), sql`, `)}))`);
+    where.push(sql`exists (select 1 from variants vv where vv.product_id = ${PID} and vv.active and vv.color in (${sql.join(f.colors.map((s) => sql`${s}`), sql`, `)}))`);
   }
   if (typeof f.min === "number") where.push(sql`${p.price} >= ${f.min}`);
   if (typeof f.max === "number") where.push(sql`${p.price} <= ${f.max}`);
@@ -74,9 +77,9 @@ export async function listProducts(f: ProductFilters = {}): Promise<{ items: Pro
   const cond = and(...where);
   const rows = await db.select({
     id: p.id, name: p.name, slug: p.slug, price: p.price, compareAtPrice: p.compareAtPrice, isNew: p.isNew,
-    images: sql<{ url: string; alt: string }[] | null>`(select json_agg(json_build_object('url', i.url, 'alt', i.alt) order by i.position, i.id) from product_images i where i.product_id = ${p.id})`,
-    stock: sql<number>`coalesce((select sum(vv.stock) from variants vv where vv.product_id = ${p.id} and vv.active), 0)::int`,
-    colors: sql<{ name: string; hex: string }[] | null>`(select json_agg(distinct jsonb_build_object('name', vv.color, 'hex', vv.color_hex)) from variants vv where vv.product_id = ${p.id} and vv.active)`,
+    images: sql<{ url: string; alt: string }[] | null>`(select json_agg(json_build_object('url', i.url, 'alt', i.alt) order by i.position, i.id) from product_images i where i.product_id = ${PID})`,
+    stock: sql<number>`coalesce((select sum(vv.stock) from variants vv where vv.product_id = ${PID} and vv.active), 0)::int`,
+    colors: sql<{ name: string; hex: string }[] | null>`(select json_agg(distinct jsonb_build_object('name', vv.color, 'hex', vv.color_hex)) from variants vv where vv.product_id = ${PID} and vv.active)`,
   }).from(p).where(cond).orderBy(...order).limit(f.limit ?? 24).offset(f.offset ?? 0);
 
   const [{ total }] = await db.select({ total: sql<number>`count(*)::int` }).from(p).where(cond);

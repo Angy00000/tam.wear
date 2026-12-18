@@ -30,10 +30,10 @@ La migration `0001_seed_demo.sql` ajoute les catégories, trois zones de livrais
 ## Premier accès à l'administration
 
 1. Ouvrir `/admin/installation`.
-2. Saisir le code `SETUP_TOKEN` (variables d'environnement du projet Vercel), puis le nom, l'e-mail et le mot de passe.
+2. Si la variable `SETUP_EMAIL` est définie dans Vercel, seule cette adresse peut créer le compte, sans code. Sinon, saisir le code `SETUP_TOKEN`. Puis le nom, l'e-mail et le mot de passe.
 3. Ce premier compte est « propriétaire ». Les autres accès se créent ensuite dans Réglages.
 
-La page d'installation ne fonctionne que tant qu'aucun compte n'existe.
+La page d'installation ne fonctionne que tant qu'aucun compte n'existe. Une fois le compte créé, `SETUP_EMAIL` peut être supprimée de Vercel.
 
 ## Paiements
 

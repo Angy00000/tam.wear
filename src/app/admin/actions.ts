@@ -47,12 +47,24 @@ export async function adminLogoutAction() {
   redirect("/admin/connexion");
 }
 
-/** Création du tout premier compte. Exige le code SETUP_TOKEN défini dans Vercel et ne marche que s'il n'existe aucun compte. */
+/**
+ * Création du tout premier compte (propriétaire). Ne marche que s'il n'existe aucun compte.
+ * Deux façons, au choix :
+ *  - SETUP_EMAIL défini dans Vercel : seul cet e-mail peut créer le compte, sans code ;
+ *  - sinon, le code SETUP_TOKEN défini dans Vercel.
+ * Dès qu'un compte existe, cette page et cette action sont fermées.
+ */
 export async function setupAction(_p: FormState, fd: FormData): Promise<FormState> {
+  const setupEmail = process.env.SETUP_EMAIL?.trim().toLowerCase();
   const expected = process.env.SETUP_TOKEN;
-  if (!expected) return { error: "La création du premier compte n'est pas activée (SETUP_TOKEN absent)." };
+  if (!setupEmail && !expected) return { error: "La création du premier compte n'est pas activée." };
   if (await tooManyAttempts("setup")) return { error: "Trop de tentatives. Réessayez dans 15 minutes." };
-  if (s(fd, "token") !== expected) {
+  if (setupEmail) {
+    if (s(fd, "email").toLowerCase() !== setupEmail) {
+      await recordAttempt("setup");
+      return { error: "Cette adresse n'est pas celle prévue pour le premier compte." };
+    }
+  } else if (s(fd, "token") !== expected) {
     await recordAttempt("setup");
     return { error: "Code d'installation incorrect." };
   }
